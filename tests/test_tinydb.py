@@ -261,6 +261,20 @@ class TestTinyDB(unittest.TestCase):
         rows = [line.replace("db > ", "") for line in output[40:] if "(" in line]
         self.assertEqual(rows, [f"({i}, u{i}, u{i}@x)" for i in range(8, 34)])
 
+    def test_select_range_matches_brute_force_on_sparse_ids_across_leaves(self):
+        # Sparse ids make range bounds fall into gaps and on leaf boundaries.
+        rng = random.Random(7)
+        ids = sorted(rng.sample(range(1, 400), 120))
+        inserts = [f"insert {i} u{i} u{i}@x" for i in rng.sample(ids, len(ids))]
+        bounds = [(0, 0), (0, 1000), (ids[0], ids[0]), (ids[-1], ids[-1] + 50), (ids[-1] + 1, ids[-1] + 9)]
+        bounds += [tuple(sorted(rng.sample(range(0, 420), 2))) for _ in range(25)]
+        for low, high in bounds:
+            with self.subTest(low=low, high=high):
+                output = self.run_script(inserts + [f"select {low} {high}", ".exit"])
+                rows = [line.replace("db > ", "") for line in output[len(inserts):] if "(" in line]
+                expected = [f"({i}, u{i}, u{i}@x)" for i in ids if low <= i <= high]
+                self.assertEqual(rows, expected)
+
     def test_select_range_rejects_reversed_negative_and_extra_arguments(self):
         output = self.run_script(["select 5 2", "select -1 4", "select 1 -4", "select 1 2 3", "select 1 x", ".exit"])
         self.assertEqual(output[0], "db > Syntax error. Could not parse statement.")
