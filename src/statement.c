@@ -4,8 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static PrepareResult prepare_insert(InputBuffer *input, Statement *statement) {
-    statement->type = STATEMENT_INSERT;
+static PrepareResult prepare_row(InputBuffer *input, Statement *statement, StatementType type) {
+    statement->type = type;
 
     strtok(input->buffer, " ");
     char *id_string = strtok(NULL, " ");
@@ -35,6 +35,14 @@ static PrepareResult prepare_insert(InputBuffer *input, Statement *statement) {
     strcpy(statement->row_to_insert.username, username);
     strcpy(statement->row_to_insert.email, email);
     return PREPARE_SUCCESS;
+}
+
+static PrepareResult prepare_insert(InputBuffer *input, Statement *statement) {
+    return prepare_row(input, statement, STATEMENT_INSERT);
+}
+
+static PrepareResult prepare_update(InputBuffer *input, Statement *statement) {
+    return prepare_row(input, statement, STATEMENT_UPDATE);
 }
 
 /* Parses a decimal id token into `out`. */
@@ -97,6 +105,10 @@ PrepareResult prepare_statement(InputBuffer *input, Statement *statement) {
     if (strncmp(input->buffer, "select", 6) == 0 &&
         (input->buffer[6] == ' ' || input->buffer[6] == '\0')) {
         return prepare_select(input, statement);
+    }
+    if (strncmp(input->buffer, "update", 6) == 0 &&
+        (input->buffer[6] == ' ' || input->buffer[6] == '\0')) {
+        return prepare_update(input, statement);
     }
     if (strncmp(input->buffer, "count", 5) == 0 &&
         (input->buffer[5] == ' ' || input->buffer[5] == '\0')) {

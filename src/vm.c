@@ -25,6 +25,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("Commands:\n");
         printf("  insert <id> <username> <email>  Insert a row\n");
         printf("  select [<id> [<high>]]          Print all rows, the row with that id, or ids in a range\n");
+        printf("  update <id> <username> <email>  Replace the row with that id\n");
         printf("  count                           Print the number of rows\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
@@ -99,6 +100,22 @@ static ExecuteResult execute_select(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+static ExecuteResult execute_update(const Statement *statement, Table *table) {
+    const Row *row = &statement->row_to_insert;
+    Cursor *cursor = table_find(table, row->id);
+    void *node = get_page(table->pager, cursor->page_num);
+
+    if (cursor->cell_num >= leaf_node_num_cells(node) ||
+        leaf_node_key(node, cursor->cell_num) != row->id) {
+        free(cursor);
+        return EXECUTE_KEY_NOT_FOUND;
+    }
+
+    serialize_row(row, cursor_value(cursor));
+    free(cursor);
+    return EXECUTE_SUCCESS;
+}
+
 static ExecuteResult execute_count(Table *table) {
     Cursor *cursor = table_start(table);
     unsigned long count = 0;
@@ -117,6 +134,8 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
         return execute_insert(statement, table);
     case STATEMENT_SELECT:
         return execute_select(statement, table);
+    case STATEMENT_UPDATE:
+        return execute_update(statement, table);
     case STATEMENT_COUNT:
         return execute_count(table);
     }

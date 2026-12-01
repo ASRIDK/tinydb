@@ -12,11 +12,11 @@ typedef enum {
     PREPARE_UNRECOGNIZED_STATEMENT
 } PrepareResult;
 
-typedef enum { STATEMENT_INSERT, STATEMENT_SELECT, STATEMENT_COUNT } StatementType;
+typedef enum { STATEMENT_INSERT, STATEMENT_SELECT, STATEMENT_COUNT, STATEMENT_UPDATE } StatementType;
 
 typedef struct {
     StatementType type;
-    Row row_to_insert;   /* only used by insert statements */
+    Row row_to_insert;   /* used by insert and update statements */
     int select_by_id;    /* nonzero if a select is restricted to one id */
     uint32_t select_id;  /* the id to look up (or the range start) */
     int select_range;    /* nonzero if a select covers select_id..select_high */
