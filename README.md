@@ -90,6 +90,7 @@ The table schema is fixed:
 | `select`     | Prints every row in key order.                |
 | `select <id>`| Prints the row with that id, if it exists.    |
 | `select <low> <high>` | Prints the rows with `low <= id <= high`, in key order. |
+| `update <id> <username> <email>` | Replaces the username and email of an existing row. |
 | `count`      | Prints the number of rows in the table.       |
 | `.btree`     | Prints the structure of the B+ tree.          |
 | `.constants` | Prints the binary layout constants.           |
@@ -185,7 +186,7 @@ sanitizer job.
 
 tinydb is an educational engine, not a production database. Notably it does not support:
 
-- arbitrary schemas, `UPDATE`, `DELETE` or `WHERE` clauses;
+- arbitrary schemas, `DELETE` or `WHERE` clauses;
 - transactions, journaling or crash recovery — pages are only written on `.exit`;
 - page reuse (there is no free list) or concurrent access.
 

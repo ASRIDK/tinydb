@@ -499,11 +499,39 @@ class TestTinyDB(unittest.TestCase):
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
-        listing = "\n".join(output[1:8])
-        for command in ("insert", "select", "count", ".btree", ".constants", ".help", ".exit"):
+        listing = "\n".join(output[1:9])
+        for command in ("insert", "select", "update", "count", ".btree", ".constants", ".help", ".exit"):
             self.assertIn(command, listing)
-        self.assertEqual(output[8], "db > Unrecognized command '.help now'.")
+        self.assertEqual(output[9], "db > Unrecognized command '.help now'.")
         self.assertIn("db > Count: 1", output)
+
+    def test_update_replaces_an_existing_row(self):
+        output = self.run_script(
+            ["insert 1 a a@x.com", "insert 2 b b@x.com", "update 1 alice alice@x.com", "select", ".exit"]
+        )
+        self.assertIn("db > Executed.", output)
+        self.assertIn("db > (1, alice, alice@x.com)", output)
+        self.assertIn("(2, b, b@x.com)", output)
+
+    def test_update_missing_key_is_an_error(self):
+        output = self.run_script(["update 5 a a@x.com", "count", ".exit"])
+        self.assertEqual(output[0], "db > Error: Key not found.")
+        self.assertIn("db > Count: 0", output)
+
+    def test_update_persists_and_validates_input(self):
+        self.run_script(["insert 7 old old@x.com", "update 7 new new@x.com", ".exit"])
+        output = self.run_script(["select 7", "update 7 only", "update -1 a b", ".exit"])
+        self.assertEqual(output[0], "db > (7, new, new@x.com)")
+        self.assertIn("db > Syntax error. Could not parse statement.", output)
+        self.assertIn("db > ID must be positive.", output)
+
+    def test_update_across_many_leaves(self):
+        cmds = [f"insert {i} u{i} e{i}@x.com" for i in range(1, 60)]
+        cmds += [f"update {i} v{i} f{i}@x.com" for i in range(1, 60, 7)]
+        cmds += ["select 1 59", ".exit"]
+        output = self.run_script(cmds)
+        self.assertIn("(8, v8, f8@x.com)", output)
+        self.assertIn("(9, u9, e9@x.com)", output)
 
 
 if __name__ == "__main__":
