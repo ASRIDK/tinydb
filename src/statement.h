@@ -12,7 +12,14 @@ typedef enum {
     PREPARE_UNRECOGNIZED_STATEMENT
 } PrepareResult;
 
-typedef enum { STATEMENT_INSERT, STATEMENT_SELECT, STATEMENT_COUNT, STATEMENT_UPDATE } StatementType;
+typedef enum {
+    STATEMENT_INSERT,
+    STATEMENT_SELECT,
+    STATEMENT_COUNT,
+    STATEMENT_UPDATE,
+    STATEMENT_MIN,
+    STATEMENT_MAX
+} StatementType;
 
 typedef struct {
     StatementType type;

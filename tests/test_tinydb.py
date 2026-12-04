@@ -499,10 +499,10 @@ class TestTinyDB(unittest.TestCase):
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
-        listing = "\n".join(output[1:9])
-        for command in ("insert", "select", "update", "count", ".btree", ".constants", ".help", ".exit"):
+        listing = "\n".join(output[1:10])
+        for command in ("insert", "select", "update", "count", "min | max", ".btree", ".constants", ".help", ".exit"):
             self.assertIn(command, listing)
-        self.assertEqual(output[9], "db > Unrecognized command '.help now'.")
+        self.assertEqual(output[10], "db > Unrecognized command '.help now'.")
         self.assertIn("db > Count: 1", output)
 
     def test_update_replaces_an_existing_row(self):
@@ -532,6 +532,30 @@ class TestTinyDB(unittest.TestCase):
         output = self.run_script(cmds)
         self.assertIn("(8, v8, f8@x.com)", output)
         self.assertIn("(9, u9, e9@x.com)", output)
+
+    def test_min_and_max_on_empty_table_print_nothing(self):
+        output = self.run_script(["min", "max", ".exit"])
+        self.assertEqual(output, ["db > Executed.", "db > Executed.", "db > "])
+
+    def test_min_and_max_return_extreme_rows(self):
+        output = self.run_script(["insert 5 mid m@x", "insert 9 high h@x", "insert 2 low l@x", "max", "min", ".exit"])
+        self.assertEqual(output[3], "db > (9, high, h@x)")
+        self.assertEqual(output[5], "db > (2, low, l@x)")
+
+    def test_max_matches_largest_id_across_many_leaves(self):
+        ids = random.Random(3).sample(range(1, 2000), 400)
+        self.run_script([f"insert {i} u{i} e{i}@x" for i in ids] + [".exit"])
+        output = self.run_script(["max", "min", ".exit"])
+        self.assertEqual(output[0], f"db > ({max(ids)}, u{max(ids)}, e{max(ids)}@x)")
+        self.assertEqual(output[2], f"db > ({min(ids)}, u{min(ids)}, e{min(ids)}@x)")
+
+    def test_min_max_boundary_ids_and_arguments(self):
+        output = self.run_script(["insert 4294967295 top t@x", "insert 0 bottom b@x", "max", "min",
+                                  "max 1", "mins", ".exit"])
+        self.assertEqual(output[2], "db > (4294967295, top, t@x)")
+        self.assertEqual(output[4], "db > (0, bottom, b@x)")
+        self.assertEqual(output[6], "db > Syntax error. Could not parse statement.")
+        self.assertEqual(output[7], "db > Unrecognized keyword at start of 'mins'.")
 
 
 if __name__ == "__main__":
