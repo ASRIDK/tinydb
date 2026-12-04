@@ -116,5 +116,17 @@ PrepareResult prepare_statement(InputBuffer *input, Statement *statement) {
         strtok(input->buffer, " ");
         return strtok(NULL, " ") == NULL ? PREPARE_SUCCESS : PREPARE_SYNTAX_ERROR;
     }
+    if (strncmp(input->buffer, "min", 3) == 0 &&
+        (input->buffer[3] == ' ' || input->buffer[3] == '\0')) {
+        statement->type = STATEMENT_MIN;
+        strtok(input->buffer, " ");
+        return strtok(NULL, " ") == NULL ? PREPARE_SUCCESS : PREPARE_SYNTAX_ERROR;
+    }
+    if (strncmp(input->buffer, "max", 3) == 0 &&
+        (input->buffer[3] == ' ' || input->buffer[3] == '\0')) {
+        statement->type = STATEMENT_MAX;
+        strtok(input->buffer, " ");
+        return strtok(NULL, " ") == NULL ? PREPARE_SUCCESS : PREPARE_SYNTAX_ERROR;
+    }
     return PREPARE_UNRECOGNIZED_STATEMENT;
 }

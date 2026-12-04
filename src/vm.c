@@ -27,6 +27,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  select [<id> [<high>]]          Print all rows, the row with that id, or ids in a range\n");
         printf("  update <id> <username> <email>  Replace the row with that id\n");
         printf("  count                           Print the number of rows\n");
+        printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
         printf("  .help                           Show this message\n");
@@ -128,6 +129,36 @@ static ExecuteResult execute_count(Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+/* Prints the row with the lowest id; prints nothing for an empty table. */
+static ExecuteResult execute_min(Table *table) {
+    Cursor *cursor = table_start(table);
+    if (!cursor->end_of_table) {
+        Row row;
+        deserialize_row(cursor_value(cursor), &row);
+        print_row(&row);
+    }
+    free(cursor);
+    return EXECUTE_SUCCESS;
+}
+
+/* Prints the row with the highest id: descends towards the largest possible key, which lands
+ * just past (or on) the last cell of the rightmost leaf. Prints nothing for an empty table. */
+static ExecuteResult execute_max(Table *table) {
+    Cursor *cursor = table_find(table, UINT32_MAX);
+    void *node = get_page(table->pager, cursor->page_num);
+    uint32_t cells = leaf_node_num_cells(node);
+    if (cells > 0) {
+        if (cursor->cell_num >= cells) {
+            cursor->cell_num = cells - 1;
+        }
+        Row row;
+        deserialize_row(cursor_value(cursor), &row);
+        print_row(&row);
+    }
+    free(cursor);
+    return EXECUTE_SUCCESS;
+}
+
 ExecuteResult execute_statement(const Statement *statement, Table *table) {
     switch (statement->type) {
     case STATEMENT_INSERT:
@@ -138,6 +169,10 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
         return execute_update(statement, table);
     case STATEMENT_COUNT:
         return execute_count(table);
+    case STATEMENT_MIN:
+        return execute_min(table);
+    case STATEMENT_MAX:
+        return execute_max(table);
     }
     return EXECUTE_SUCCESS;
 }
