@@ -60,6 +60,36 @@ static PrepareResult parse_id(const char *token, uint32_t *out) {
     return PREPARE_SUCCESS;
 }
 
+/* Parses the optional "<low> <high>" range of count. */
+static PrepareResult prepare_count(InputBuffer *input, Statement *statement) {
+    statement->type = STATEMENT_COUNT;
+    statement->select_by_id = 0;
+    statement->select_range = 0;
+    strtok(input->buffer, " ");
+    char *low_string = strtok(NULL, " ");
+    if (low_string == NULL) {
+        return PREPARE_SUCCESS;
+    }
+    char *high_string = strtok(NULL, " ");
+    char *extra = strtok(NULL, " ");
+    if (high_string == NULL || extra != NULL) {
+        return PREPARE_SYNTAX_ERROR;
+    }
+    PrepareResult result = parse_id(low_string, &statement->select_id);
+    if (result != PREPARE_SUCCESS) {
+        return result;
+    }
+    result = parse_id(high_string, &statement->select_high);
+    if (result != PREPARE_SUCCESS) {
+        return result;
+    }
+    if (statement->select_id > statement->select_high) {
+        return PREPARE_SYNTAX_ERROR;
+    }
+    statement->select_range = 1;
+    return PREPARE_SUCCESS;
+}
+
 static PrepareResult prepare_select(InputBuffer *input, Statement *statement) {
     statement->type = STATEMENT_SELECT;
     statement->select_by_id = 0;
@@ -112,9 +142,7 @@ PrepareResult prepare_statement(InputBuffer *input, Statement *statement) {
     }
     if (strncmp(input->buffer, "count", 5) == 0 &&
         (input->buffer[5] == ' ' || input->buffer[5] == '\0')) {
-        statement->type = STATEMENT_COUNT;
-        strtok(input->buffer, " ");
-        return strtok(NULL, " ") == NULL ? PREPARE_SUCCESS : PREPARE_SYNTAX_ERROR;
+        return prepare_count(input, statement);
     }
     if (strncmp(input->buffer, "min", 3) == 0 &&
         (input->buffer[3] == ' ' || input->buffer[3] == '\0')) {

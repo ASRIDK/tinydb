@@ -26,7 +26,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  insert <id> <username> <email>  Insert a row\n");
         printf("  select [<id> [<high>]]          Print all rows, the row with that id, or ids in a range\n");
         printf("  update <id> <username> <email>  Replace the row with that id\n");
-        printf("  count                           Print the number of rows\n");
+        printf("  count [<low> <high>]            Print the number of rows, optionally within an id range\n");
         printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
@@ -59,6 +59,23 @@ static ExecuteResult execute_insert(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+/* Positions a cursor on the first row with id >= `low`. The search can land one past the last
+ * cell of a leaf, in which case the cursor hops to the next row (or the end of the table). */
+static Cursor *cursor_at_range_start(Table *table, uint32_t low) {
+    Cursor *cursor = table_find(table, low);
+    void *node = get_page(table->pager, cursor->page_num);
+    uint32_t cells = leaf_node_num_cells(node);
+    if (cursor->cell_num >= cells) {
+        if (cells == 0) {
+            cursor->end_of_table = true;
+        } else {
+            cursor->cell_num = cells - 1;
+            cursor_advance(cursor);
+        }
+    }
+    return cursor;
+}
+
 static ExecuteResult execute_select(const Statement *statement, Table *table) {
     if (statement->select_by_id) {
         Cursor *found = table_find(table, statement->select_id);
@@ -73,21 +90,9 @@ static ExecuteResult execute_select(const Statement *statement, Table *table) {
         return EXECUTE_SUCCESS;
     }
 
-    Cursor *cursor = statement->select_range ? table_find(table, statement->select_id)
-                                             : table_start(table);
-    if (statement->select_range) {
-        /* The search can land one past the last cell of a leaf; hop to the next row. */
-        void *node = get_page(table->pager, cursor->page_num);
-        uint32_t cells = leaf_node_num_cells(node);
-        if (cursor->cell_num >= cells) {
-            if (cells == 0) {
-                cursor->end_of_table = true;
-            } else {
-                cursor->cell_num = cells - 1;
-                cursor_advance(cursor);
-            }
-        }
-    }
+    Cursor *cursor = statement->select_range
+        ? cursor_at_range_start(table, statement->select_id)
+        : table_start(table);
     Row row;
     while (!cursor->end_of_table) {
         deserialize_row(cursor_value(cursor), &row);
@@ -117,10 +122,18 @@ static ExecuteResult execute_update(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
-static ExecuteResult execute_count(Table *table) {
-    Cursor *cursor = table_start(table);
+static ExecuteResult execute_count(const Statement *statement, Table *table) {
+    Cursor *cursor = statement->select_range ? cursor_at_range_start(table, statement->select_id)
+                                             : table_start(table);
     unsigned long count = 0;
     while (!cursor->end_of_table) {
+        if (statement->select_range) {
+            Row row;
+            deserialize_row(cursor_value(cursor), &row);
+            if (row.id > statement->select_high) {
+                break;
+            }
+        }
         count++;
         cursor_advance(cursor);
     }
@@ -168,7 +181,7 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
     case STATEMENT_UPDATE:
         return execute_update(statement, table);
     case STATEMENT_COUNT:
-        return execute_count(table);
+        return execute_count(statement, table);
     case STATEMENT_MIN:
         return execute_min(table);
     case STATEMENT_MAX:
