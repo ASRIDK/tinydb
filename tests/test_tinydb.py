@@ -496,6 +496,23 @@ class TestTinyDB(unittest.TestCase):
         self.assertEqual(output[2], "db > Syntax error. Could not parse statement.")
         self.assertEqual(output[3], "db > Unrecognized keyword at start of 'counts'.")
 
+    def test_count_range_counts_inclusive_ids_across_leaves(self):
+        ids = list(range(10, 400, 10))  # sparse ids spanning several leaves
+        inserts = [f"insert {i} u{i} u{i}@x" for i in ids]
+        queries = [(1, 5), (10, 10), (15, 35), (10, 390), (385, 1000), (0, 4294967295), (391, 500)]
+        output = self.run_script(inserts + [f"count {lo} {hi}" for lo, hi in queries] + [".exit"])
+        got = [line for line in output if line.startswith("db > Count:")]
+        expected = [sum(lo <= i <= hi for i in ids) for lo, hi in queries]
+        self.assertEqual(got, [f"db > Count: {n}" for n in expected])
+
+    def test_count_range_on_empty_table_and_bad_arguments(self):
+        output = self.run_script([
+            "count 1 5", "count 5 1", "count 1", "count 1 2 3", "count a b", "count -1 4", ".exit",
+        ])
+        self.assertEqual(output[:2], ["db > Count: 0", "Executed."])
+        self.assertEqual(output[2:6], ["db > Syntax error. Could not parse statement."] * 4)
+        self.assertEqual(output[6], "db > ID must be positive.")
+
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
