@@ -516,11 +516,44 @@ class TestTinyDB(unittest.TestCase):
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
-        listing = "\n".join(output[1:10])
-        for command in ("insert", "select", "update", "count", "min | max", ".btree", ".constants", ".help", ".exit"):
+        listing = "\n".join(output[1:11])
+        for command in ("insert", "select", "update", "count", "min | max", ".btree", ".constants", ".stats", ".help", ".exit"):
             self.assertIn(command, listing)
-        self.assertEqual(output[10], "db > Unrecognized command '.help now'.")
+        self.assertEqual(output[11], "db > Unrecognized command '.help now'.")
         self.assertIn("db > Count: 1", output)
+
+    def test_stats_on_empty_and_single_leaf_table(self):
+        output = self.run_script([".stats", "insert 1 a a@x", ".stats", ".exit"])
+        self.assertEqual(
+            output[:5], ["db > Stats:", "Rows: 0", "Leaves: 1", "Height: 1", "Pages: 1"]
+        )
+        self.assertIn("db > Stats:", output)
+        self.assertEqual(output[-5:-1], ["Rows: 1", "Leaves: 1", "Height: 1", "Pages: 1"])
+
+    def test_stats_agree_with_btree_after_splits(self):
+        ids = list(range(1, 101))
+        random.Random(3).shuffle(ids)
+        script = [f"insert {i} u{i} u{i}@x" for i in ids] + [".stats", ".btree", ".exit"]
+        output = self.run_script(script)
+        start = output.index("db > Stats:")
+        stats = dict(line.split(": ") for line in output[start + 1 : start + 5])
+        tree_start = output.index("db > Tree:")
+        tree = parse_tree(output[tree_start + 1 : -1])
+
+        def leaves(node):
+            return 1 if node["type"] == "leaf" else sum(leaves(c) for c in node["children"])
+
+        def height(node):
+            return 1 if node["type"] == "leaf" else 1 + height(node["children"][0])
+
+        self.assertEqual(stats["Rows"], "100")
+        self.assertEqual(int(stats["Leaves"]), leaves(tree))
+        self.assertEqual(int(stats["Height"]), height(tree))
+        self.assertGreater(int(stats["Pages"]), int(stats["Leaves"]))
+
+    def test_stats_with_arguments_is_unrecognized(self):
+        output = self.run_script([".stats now", ".exit"])
+        self.assertEqual(output[0], "db > Unrecognized command '.stats now'.")
 
     def test_update_replaces_an_existing_row(self):
         output = self.run_script(

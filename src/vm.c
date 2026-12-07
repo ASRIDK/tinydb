@@ -7,6 +7,21 @@
 #include "btree.h"
 #include "cursor.h"
 
+/* Walks the subtree at `page_num`, adding its leaf count and row count to the totals. */
+static void collect_stats(Pager *pager, uint32_t page_num, unsigned long *leaves, unsigned long *rows) {
+    void *node = get_page(pager, page_num);
+    if (get_node_type(node) == NODE_LEAF) {
+        (*leaves)++;
+        *rows += leaf_node_num_cells(node);
+        return;
+    }
+    uint32_t num_keys = internal_node_num_keys(node);
+    for (uint32_t i = 0; i < num_keys; i++) {
+        collect_stats(pager, internal_node_child(node, i), leaves, rows);
+    }
+    collect_stats(pager, internal_node_right_child(node), leaves, rows);
+}
+
 MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
     if (strcmp(input->buffer, ".exit") == 0) {
         return META_COMMAND_EXIT;
@@ -21,6 +36,17 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         print_constants();
         return META_COMMAND_SUCCESS;
     }
+    if (strcmp(input->buffer, ".stats") == 0) {
+        unsigned long leaves = 0;
+        unsigned long rows = 0;
+        collect_stats(table->pager, table->root_page_num, &leaves, &rows);
+        printf("Stats:\n");
+        printf("Rows: %lu\n", rows);
+        printf("Leaves: %lu\n", leaves);
+        printf("Height: %u\n", tree_height(table->pager, table->root_page_num));
+        printf("Pages: %u\n", table->pager->num_pages);
+        return META_COMMAND_SUCCESS;
+    }
     if (strcmp(input->buffer, ".help") == 0) {
         printf("Commands:\n");
         printf("  insert <id> <username> <email>  Insert a row\n");
@@ -30,6 +56,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
+        printf("  .stats                          Print row, leaf, height and page counts\n");
         printf("  .help                           Show this message\n");
         printf("  .exit                           Flush to disk and exit\n");
         return META_COMMAND_SUCCESS;
