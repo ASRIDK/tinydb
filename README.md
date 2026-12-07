@@ -96,6 +96,7 @@ The table schema is fixed:
 | `min` / `max` | Prints the row with the lowest / highest id. |
 | `.btree`     | Prints the structure of the B+ tree.          |
 | `.constants` | Prints the binary layout constants.           |
+| `.stats`     | Prints row, leaf, tree height and page counts. |
 | `.help`      | Lists the available commands.                 |
 | `.exit`      | Flushes all pages to disk and exits.          |
 
