@@ -53,6 +53,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  select [<id> [<high>]]          Print all rows, the row with that id, or ids in a range\n");
         printf("  update <id> <username> <email>  Replace the row with that id\n");
         printf("  count [<low> <high>]            Print the number of rows, optionally within an id range\n");
+        printf("  head <n>                        Print the first n rows in key order\n");
         printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
@@ -169,6 +170,21 @@ static ExecuteResult execute_count(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+/* Prints up to `head_limit` rows from the start of the table, in key order. */
+static ExecuteResult execute_head(const Statement *statement, Table *table) {
+    Cursor *cursor = table_start(table);
+    uint32_t printed = 0;
+    while (!cursor->end_of_table && printed < statement->head_limit) {
+        Row row;
+        deserialize_row(cursor_value(cursor), &row);
+        print_row(&row);
+        printed++;
+        cursor_advance(cursor);
+    }
+    free(cursor);
+    return EXECUTE_SUCCESS;
+}
+
 /* Prints the row with the lowest id; prints nothing for an empty table. */
 static ExecuteResult execute_min(Table *table) {
     Cursor *cursor = table_start(table);
@@ -213,6 +229,8 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
         return execute_min(table);
     case STATEMENT_MAX:
         return execute_max(table);
+    case STATEMENT_HEAD:
+        return execute_head(statement, table);
     }
     return EXECUTE_SUCCESS;
 }
