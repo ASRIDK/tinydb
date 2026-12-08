@@ -93,6 +93,7 @@ The table schema is fixed:
 | `update <id> <username> <email>` | Replaces the username and email of an existing row. |
 | `count`      | Prints the number of rows in the table.       |
 | `count <low> <high>` | Prints the number of rows with `low <= id <= high`. |
+| `head <n>`   | Prints the first `n` rows in key order.       |
 | `min` / `max` | Prints the row with the lowest / highest id. |
 | `.btree`     | Prints the structure of the B+ tree.          |
 | `.constants` | Prints the binary layout constants.           |

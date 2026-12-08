@@ -238,6 +238,31 @@ class TestTinyDB(unittest.TestCase):
         output = self.run_script(["selectx", ".exit"])
         self.assertEqual(output, ["db > Unrecognized keyword at start of 'selectx'.", "db > "])
 
+    def test_head_prints_first_rows_in_key_order(self):
+        inserts = [f"insert {i} u{i} u{i}@x" for i in (5, 1, 9, 3, 7)]
+        output = self.run_script(inserts + ["head 3", "head 0", "head 99", ".exit"])
+        self.assertEqual(
+            output[5:9],
+            ["db > (1, u1, u1@x)", "(3, u3, u3@x)", "(5, u5, u5@x)", "Executed."],
+        )
+        self.assertEqual(output[9], "db > Executed.")
+        self.assertEqual(len([line for line in output[10:] if "(" in line]), 5)
+
+    def test_head_across_leaves_and_on_empty_table(self):
+        self.assertEqual(self.run_script(["head 2", ".exit"])[0], "db > Executed.")
+        inserts = [f"insert {i} u{i} u{i}@x" for i in range(1, 41)]
+        output = self.run_script(inserts + ["head 25", ".exit"])
+        rows = [line.replace("db > ", "") for line in output[40:] if "(" in line]
+        self.assertEqual(rows, [f"({i}, u{i}, u{i}@x)" for i in range(1, 26)])
+
+    def test_head_rejects_bad_arguments(self):
+        output = self.run_script(["head", "head -1", "head x", "head 1 2", "headx 1", ".exit"])
+        self.assertEqual(output[0], "db > Syntax error. Could not parse statement.")
+        self.assertEqual(output[1], "db > ID must be positive.")
+        self.assertEqual(output[2], "db > Syntax error. Could not parse statement.")
+        self.assertEqual(output[3], "db > Syntax error. Could not parse statement.")
+        self.assertIn("Unrecognized", output[4])
+
     def test_select_by_id_returns_only_that_row(self):
         output = self.run_script(
             ["insert 1 a a@x", "insert 2 b b@x", "insert 3 c c@x", "select 2", ".exit"]
@@ -516,10 +541,10 @@ class TestTinyDB(unittest.TestCase):
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
-        listing = "\n".join(output[1:11])
-        for command in ("insert", "select", "update", "count", "min | max", ".btree", ".constants", ".stats", ".help", ".exit"):
+        listing = "\n".join(output[1:12])
+        for command in ("insert", "select", "update", "count", "head", "min | max", ".btree", ".constants", ".stats", ".help", ".exit"):
             self.assertIn(command, listing)
-        self.assertEqual(output[11], "db > Unrecognized command '.help now'.")
+        self.assertEqual(output[12], "db > Unrecognized command '.help now'.")
         self.assertIn("db > Count: 1", output)
 
     def test_stats_on_empty_and_single_leaf_table(self):

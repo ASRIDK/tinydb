@@ -18,7 +18,8 @@ typedef enum {
     STATEMENT_COUNT,
     STATEMENT_UPDATE,
     STATEMENT_MIN,
-    STATEMENT_MAX
+    STATEMENT_MAX,
+    STATEMENT_HEAD
 } StatementType;
 
 typedef struct {
@@ -28,6 +29,7 @@ typedef struct {
     uint32_t select_id;  /* the id to look up (or the range start) */
     int select_range;    /* nonzero if a select covers select_id..select_high */
     uint32_t select_high; /* inclusive range end when select_range is set */
+    uint32_t head_limit;  /* number of rows printed by head */
 } Statement;
 
 /* Compiles a line of SQL into a Statement. Tokenizes the input buffer in place. */

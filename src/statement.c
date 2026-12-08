@@ -60,6 +60,17 @@ static PrepareResult parse_id(const char *token, uint32_t *out) {
     return PREPARE_SUCCESS;
 }
 
+/* Parses "head <n>": the number of rows to print from the start of the table. */
+static PrepareResult prepare_head(InputBuffer *input, Statement *statement) {
+    statement->type = STATEMENT_HEAD;
+    strtok(input->buffer, " ");
+    char *n_string = strtok(NULL, " ");
+    if (n_string == NULL || strtok(NULL, " ") != NULL) {
+        return PREPARE_SYNTAX_ERROR;
+    }
+    return parse_id(n_string, &statement->head_limit);
+}
+
 /* Parses the optional "<low> <high>" range of count. */
 static PrepareResult prepare_count(InputBuffer *input, Statement *statement) {
     statement->type = STATEMENT_COUNT;
@@ -143,6 +154,10 @@ PrepareResult prepare_statement(InputBuffer *input, Statement *statement) {
     if (strncmp(input->buffer, "count", 5) == 0 &&
         (input->buffer[5] == ' ' || input->buffer[5] == '\0')) {
         return prepare_count(input, statement);
+    }
+    if (strncmp(input->buffer, "head", 4) == 0 &&
+        (input->buffer[4] == ' ' || input->buffer[4] == '\0')) {
+        return prepare_head(input, statement);
     }
     if (strncmp(input->buffer, "min", 3) == 0 &&
         (input->buffer[3] == ' ' || input->buffer[3] == '\0')) {
