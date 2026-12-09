@@ -54,6 +54,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  update <id> <username> <email>  Replace the row with that id\n");
         printf("  count [<low> <high>]            Print the number of rows, optionally within an id range\n");
         printf("  head <n>                        Print the first n rows in key order\n");
+        printf("  tail <n>                        Print the last n rows in key order\n");
         printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
@@ -185,6 +186,31 @@ static ExecuteResult execute_head(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+/* Prints the last `head_limit` rows in key order: counts the rows, then skips all but the tail. */
+static ExecuteResult execute_tail(const Statement *statement, Table *table) {
+    Cursor *cursor = table_start(table);
+    uint32_t total = 0;
+    while (!cursor->end_of_table) {
+        total++;
+        cursor_advance(cursor);
+    }
+    free(cursor);
+
+    uint32_t skip = total > statement->head_limit ? total - statement->head_limit : 0;
+    cursor = table_start(table);
+    for (uint32_t i = 0; i < skip; i++) {
+        cursor_advance(cursor);
+    }
+    while (!cursor->end_of_table) {
+        Row row;
+        deserialize_row(cursor_value(cursor), &row);
+        print_row(&row);
+        cursor_advance(cursor);
+    }
+    free(cursor);
+    return EXECUTE_SUCCESS;
+}
+
 /* Prints the row with the lowest id; prints nothing for an empty table. */
 static ExecuteResult execute_min(Table *table) {
     Cursor *cursor = table_start(table);
@@ -231,6 +257,8 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
         return execute_max(table);
     case STATEMENT_HEAD:
         return execute_head(statement, table);
+    case STATEMENT_TAIL:
+        return execute_tail(statement, table);
     }
     return EXECUTE_SUCCESS;
 }

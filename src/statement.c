@@ -60,9 +60,9 @@ static PrepareResult parse_id(const char *token, uint32_t *out) {
     return PREPARE_SUCCESS;
 }
 
-/* Parses "head <n>": the number of rows to print from the start of the table. */
-static PrepareResult prepare_head(InputBuffer *input, Statement *statement) {
-    statement->type = STATEMENT_HEAD;
+/* Parses "head <n>" / "tail <n>": the number of rows to print from the start / end. */
+static PrepareResult prepare_head(InputBuffer *input, Statement *statement, StatementType type) {
+    statement->type = type;
     strtok(input->buffer, " ");
     char *n_string = strtok(NULL, " ");
     if (n_string == NULL || strtok(NULL, " ") != NULL) {
@@ -157,7 +157,11 @@ PrepareResult prepare_statement(InputBuffer *input, Statement *statement) {
     }
     if (strncmp(input->buffer, "head", 4) == 0 &&
         (input->buffer[4] == ' ' || input->buffer[4] == '\0')) {
-        return prepare_head(input, statement);
+        return prepare_head(input, statement, STATEMENT_HEAD);
+    }
+    if (strncmp(input->buffer, "tail", 4) == 0 &&
+        (input->buffer[4] == ' ' || input->buffer[4] == '\0')) {
+        return prepare_head(input, statement, STATEMENT_TAIL);
     }
     if (strncmp(input->buffer, "min", 3) == 0 &&
         (input->buffer[3] == ' ' || input->buffer[3] == '\0')) {
