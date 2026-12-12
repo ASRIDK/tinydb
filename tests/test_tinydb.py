@@ -566,11 +566,25 @@ class TestTinyDB(unittest.TestCase):
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
-        listing = "\n".join(output[1:13])
-        for command in ("insert", "select", "update", "count", "head", "tail", "min | max", ".btree", ".constants", ".stats", ".help", ".exit"):
+        listing = "\n".join(output[1:14])
+        for command in ("insert", "select", "update", "count", "head", "tail", "min | max", ".btree", ".constants", ".stats", ".schema", ".help", ".exit"):
             self.assertIn(command, listing)
-        self.assertEqual(output[13], "db > Unrecognized command '.help now'.")
+        self.assertEqual(output[14], "db > Unrecognized command '.help now'.")
         self.assertIn("db > Count: 1", output)
+
+    def test_schema_prints_columns_and_rejects_arguments(self):
+        output = self.run_script([".schema", ".schema extra", ".exit"])
+        self.assertEqual(
+            output,
+            [
+                "db > Schema:",
+                "  id        UINT32 PRIMARY KEY",
+                "  username  VARCHAR(32)",
+                "  email     VARCHAR(255)",
+                "db > Unrecognized command '.schema extra'.",
+                "db > ",
+            ],
+        )
 
     def test_stats_on_empty_and_single_leaf_table(self):
         output = self.run_script([".stats", "insert 1 a a@x", ".stats", ".exit"])

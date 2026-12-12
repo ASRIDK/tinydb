@@ -99,6 +99,7 @@ The table schema is fixed:
 | `.btree`     | Prints the structure of the B+ tree.          |
 | `.constants` | Prints the binary layout constants.           |
 | `.stats`     | Prints row, leaf, tree height and page counts. |
+| `.schema`    | Prints the table schema.                      |
 | `.help`      | Lists the available commands.                 |
 | `.exit`      | Flushes all pages to disk and exits.          |
 

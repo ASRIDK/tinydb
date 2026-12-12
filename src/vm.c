@@ -47,6 +47,13 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("Pages: %u\n", table->pager->num_pages);
         return META_COMMAND_SUCCESS;
     }
+    if (strcmp(input->buffer, ".schema") == 0) {
+        printf("Schema:\n");
+        printf("  id        UINT32 PRIMARY KEY\n");
+        printf("  username  VARCHAR(%d)\n", COLUMN_USERNAME_SIZE);
+        printf("  email     VARCHAR(%d)\n", COLUMN_EMAIL_SIZE);
+        return META_COMMAND_SUCCESS;
+    }
     if (strcmp(input->buffer, ".help") == 0) {
         printf("Commands:\n");
         printf("  insert <id> <username> <email>  Insert a row\n");
@@ -59,6 +66,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
         printf("  .stats                          Print row, leaf, height and page counts\n");
+        printf("  .schema                         Print the table schema\n");
         printf("  .help                           Show this message\n");
         printf("  .exit                           Flush to disk and exit\n");
         return META_COMMAND_SUCCESS;
