@@ -563,13 +563,32 @@ class TestTinyDB(unittest.TestCase):
         self.assertEqual(output[2:6], ["db > Syntax error. Could not parse statement."] * 4)
         self.assertEqual(output[6], "db > ID must be positive.")
 
+    @staticmethod
+    def _truth_values(output):
+        return [line.replace("db > ", "") for line in output if line.replace("db > ", "") in ("true", "false")]
+
+    def test_exists_reports_presence_of_an_id(self):
+        output = self.run_script(["exists 1", "insert 1 a a@x", "insert 7 b b@x", "exists 1", "exists 7", "exists 3", "exists 99", ".exit"])
+        self.assertEqual(self._truth_values(output), ["false", "true", "true", "false", "false"])
+
+    def test_exists_across_leaves(self):
+        inserts = [f"insert {i} u{i} u{i}@x" for i in range(1, 41)]
+        output = self.run_script(inserts + ["exists 1", "exists 20", "exists 40", "exists 41", ".exit"])
+        self.assertEqual(self._truth_values(output), ["true", "true", "true", "false"])
+
+    def test_exists_rejects_bad_arguments(self):
+        output = self.run_script(["exists", "exists x", "exists 1 2", "exists -1", "existsx 1", ".exit"])
+        self.assertEqual(output[:3], ["db > Syntax error. Could not parse statement."] * 3)
+        self.assertEqual(output[3], "db > ID must be positive.")
+        self.assertEqual(output[4], "db > Unrecognized keyword at start of 'existsx 1'.")
+
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
-        listing = "\n".join(output[1:14])
-        for command in ("insert", "select", "update", "count", "head", "tail", "min | max", ".btree", ".constants", ".stats", ".schema", ".help", ".exit"):
+        listing = "\n".join(output[1:15])
+        for command in ("insert", "select", "update", "count", "head", "tail", "exists", "min | max", ".btree", ".constants", ".stats", ".schema", ".help", ".exit"):
             self.assertIn(command, listing)
-        self.assertEqual(output[14], "db > Unrecognized command '.help now'.")
+        self.assertEqual(output[15], "db > Unrecognized command '.help now'.")
         self.assertIn("db > Count: 1", output)
 
     def test_schema_prints_columns_and_rejects_arguments(self):

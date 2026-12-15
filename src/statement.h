@@ -20,7 +20,8 @@ typedef enum {
     STATEMENT_MIN,
     STATEMENT_MAX,
     STATEMENT_HEAD,
-    STATEMENT_TAIL
+    STATEMENT_TAIL,
+    STATEMENT_EXISTS
 } StatementType;
 
 typedef struct {
