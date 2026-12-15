@@ -95,6 +95,7 @@ The table schema is fixed:
 | `count <low> <high>` | Prints the number of rows with `low <= id <= high`. |
 | `head <n>`   | Prints the first `n` rows in key order.       |
 | `tail <n>`   | Prints the last `n` rows in key order.        |
+| `exists <id>` | Prints `true` if a row with that id exists, otherwise `false`. |
 | `min` / `max` | Prints the row with the lowest / highest id. |
 | `.btree`     | Prints the structure of the B+ tree.          |
 | `.constants` | Prints the binary layout constants.           |

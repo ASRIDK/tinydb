@@ -62,6 +62,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  count [<low> <high>]            Print the number of rows, optionally within an id range\n");
         printf("  head <n>                        Print the first n rows in key order\n");
         printf("  tail <n>                        Print the last n rows in key order\n");
+        printf("  exists <id>                     Print true if a row with that id exists, else false\n");
         printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
@@ -219,6 +220,17 @@ static ExecuteResult execute_tail(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+/* Prints "true" if a row with the given id exists and "false" otherwise. */
+static ExecuteResult execute_exists(const Statement *statement, Table *table) {
+    Cursor *found = table_find(table, statement->select_id);
+    void *node = get_page(table->pager, found->page_num);
+    int present = found->cell_num < leaf_node_num_cells(node) &&
+                  leaf_node_key(node, found->cell_num) == statement->select_id;
+    printf("%s\n", present ? "true" : "false");
+    free(found);
+    return EXECUTE_SUCCESS;
+}
+
 /* Prints the row with the lowest id; prints nothing for an empty table. */
 static ExecuteResult execute_min(Table *table) {
     Cursor *cursor = table_start(table);
@@ -267,6 +279,8 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
         return execute_head(statement, table);
     case STATEMENT_TAIL:
         return execute_tail(statement, table);
+    case STATEMENT_EXISTS:
+        return execute_exists(statement, table);
     }
     return EXECUTE_SUCCESS;
 }
