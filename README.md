@@ -101,6 +101,7 @@ The table schema is fixed:
 | `.constants` | Prints the binary layout constants.           |
 | `.stats`     | Prints row, leaf, tree height and page counts. |
 | `.schema`    | Prints the table schema.                      |
+| `.dump`      | Prints an `insert` statement for every row, in key order. |
 | `.help`      | Lists the available commands.                 |
 | `.exit`      | Flushes all pages to disk and exits.          |
 

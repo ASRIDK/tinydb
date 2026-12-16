@@ -585,11 +585,31 @@ class TestTinyDB(unittest.TestCase):
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
-        listing = "\n".join(output[1:15])
-        for command in ("insert", "select", "update", "count", "head", "tail", "exists", "min | max", ".btree", ".constants", ".stats", ".schema", ".help", ".exit"):
+        listing = "\n".join(output[1:16])
+        for command in ("insert", "select", "update", "count", "head", "tail", "exists", "min | max", ".btree", ".constants", ".stats", ".schema", ".dump", ".help", ".exit"):
             self.assertIn(command, listing)
-        self.assertEqual(output[15], "db > Unrecognized command '.help now'.")
+        self.assertEqual(output[16], "db > Unrecognized command '.help now'.")
         self.assertIn("db > Count: 1", output)
+
+    def test_dump_prints_inserts_in_key_order(self):
+        output = self.run_script([".dump", "insert 5 e e@x", "insert 2 b b@x", "insert 9 i i@x", ".dump", ".dump now", ".exit"])
+        dumped = [line.removeprefix("db > ") for line in output if line.removeprefix("db > ").startswith("insert ")]
+        self.assertEqual(dumped, ["insert 2 b b@x", "insert 5 e e@x", "insert 9 i i@x"])
+        self.assertIn("db > Unrecognized command '.dump now'.", output)
+
+    def test_dump_output_rebuilds_the_same_rows_across_leaves(self):
+        ids = random.Random(7).sample(range(1, 200), 60)
+        original = self.run_script([f"insert {i} u{i} u{i}@x" for i in ids] + ["select", ".dump", ".exit"])
+        dumped = [line.removeprefix("db > ") for line in original if line.removeprefix("db > ").startswith("insert ")]
+        self.assertEqual([int(line.split()[1]) for line in dumped], sorted(ids))
+        rows = [line.removeprefix("db > ") for line in original if line.removeprefix("db > ").startswith("(")]
+        with tempfile.TemporaryDirectory() as tmp:
+            script = "\n".join(dumped + ["select", ".exit"]) + "\n"
+            result = subprocess.run(
+                [str(BINARY), os.path.join(tmp, "copy.db")], input=script, capture_output=True, text=True, timeout=30
+            )
+        replayed = [line.removeprefix("db > ") for line in result.stdout.split("\n") if line.removeprefix("db > ").startswith("(")]
+        self.assertEqual(replayed, rows)
 
     def test_schema_prints_columns_and_rejects_arguments(self):
         output = self.run_script([".schema", ".schema extra", ".exit"])
