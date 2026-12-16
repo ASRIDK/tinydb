@@ -54,6 +54,18 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  email     VARCHAR(%d)\n", COLUMN_EMAIL_SIZE);
         return META_COMMAND_SUCCESS;
     }
+    if (strcmp(input->buffer, ".dump") == 0) {
+        /* Emits one replayable insert statement per row, in key order. */
+        Cursor *cursor = table_start(table);
+        while (!cursor->end_of_table) {
+            Row row;
+            deserialize_row(cursor_value(cursor), &row);
+            printf("insert %u %s %s\n", row.id, row.username, row.email);
+            cursor_advance(cursor);
+        }
+        free(cursor);
+        return META_COMMAND_SUCCESS;
+    }
     if (strcmp(input->buffer, ".help") == 0) {
         printf("Commands:\n");
         printf("  insert <id> <username> <email>  Insert a row\n");
@@ -68,6 +80,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  .constants                      Print the binary layout constants\n");
         printf("  .stats                          Print row, leaf, height and page counts\n");
         printf("  .schema                         Print the table schema\n");
+        printf("  .dump                           Print an insert statement for every row\n");
         printf("  .help                           Show this message\n");
         printf("  .exit                           Flush to disk and exit\n");
         return META_COMMAND_SUCCESS;
