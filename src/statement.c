@@ -93,6 +93,17 @@ static PrepareResult prepare_next(InputBuffer *input, Statement *statement) {
     return parse_id(id_string, &statement->select_id);
 }
 
+/* Parses "prev <id>": the last row with an id strictly smaller than <id>. */
+static PrepareResult prepare_prev(InputBuffer *input, Statement *statement) {
+    statement->type = STATEMENT_PREV;
+    strtok(input->buffer, " ");
+    char *id_string = strtok(NULL, " ");
+    if (id_string == NULL || strtok(NULL, " ") != NULL) {
+        return PREPARE_SYNTAX_ERROR;
+    }
+    return parse_id(id_string, &statement->select_id);
+}
+
 /* Parses the optional "<low> <high>" range of count. */
 static PrepareResult prepare_count(InputBuffer *input, Statement *statement) {
     statement->type = STATEMENT_COUNT;
@@ -184,6 +195,10 @@ PrepareResult prepare_statement(InputBuffer *input, Statement *statement) {
     if (strncmp(input->buffer, "next", 4) == 0 &&
         (input->buffer[4] == ' ' || input->buffer[4] == '\0')) {
         return prepare_next(input, statement);
+    }
+    if (strncmp(input->buffer, "prev", 4) == 0 &&
+        (input->buffer[4] == ' ' || input->buffer[4] == '\0')) {
+        return prepare_prev(input, statement);
     }
     if (strncmp(input->buffer, "head", 4) == 0 &&
         (input->buffer[4] == ' ' || input->buffer[4] == '\0')) {

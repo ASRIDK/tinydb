@@ -76,6 +76,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  tail <n>                        Print the last n rows in key order\n");
         printf("  exists <id>                     Print true if a row with that id exists, else false\n");
         printf("  next <id>                       Print the first row with an id greater than <id>\n");
+        printf("  prev <id>                       Print the last row with an id smaller than <id>\n");
         printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
@@ -260,6 +261,29 @@ static ExecuteResult execute_next(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+/* Prints the last row whose id is strictly smaller than `select_id`; prints nothing if none.
+ * Leaves have no back pointers, so this walks the leaf chain from the start in key order. */
+static ExecuteResult execute_prev(const Statement *statement, Table *table) {
+    Cursor *cursor = table_start(table);
+    Row best;
+    bool found = false;
+    while (!cursor->end_of_table) {
+        Row row;
+        deserialize_row(cursor_value(cursor), &row);
+        if (row.id >= statement->select_id) {
+            break;
+        }
+        best = row;
+        found = true;
+        cursor_advance(cursor);
+    }
+    free(cursor);
+    if (found) {
+        print_row(&best);
+    }
+    return EXECUTE_SUCCESS;
+}
+
 /* Prints the row with the lowest id; prints nothing for an empty table. */
 static ExecuteResult execute_min(Table *table) {
     Cursor *cursor = table_start(table);
@@ -312,6 +336,8 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
         return execute_exists(statement, table);
     case STATEMENT_NEXT:
         return execute_next(statement, table);
+    case STATEMENT_PREV:
+        return execute_prev(statement, table);
     }
     return EXECUTE_SUCCESS;
 }
