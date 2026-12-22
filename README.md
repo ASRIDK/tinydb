@@ -98,6 +98,7 @@ The table schema is fixed:
 | `exists <id>` | Prints `true` if a row with that id exists, otherwise `false`. |
 | `next <id>`  | Prints the first row with an id strictly greater than `<id>`. |
 | `prev <id>`  | Prints the last row with an id strictly less than `<id>`. |
+| `rank <id>`  | Prints the number of rows with an id strictly less than `<id>` (its zero-based position in key order). |
 | `min` / `max` | Prints the row with the lowest / highest id. |
 | `.btree`     | Prints the structure of the B+ tree.          |
 | `.constants` | Prints the binary layout constants.           |

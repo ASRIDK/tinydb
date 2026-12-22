@@ -23,7 +23,8 @@ typedef enum {
     STATEMENT_TAIL,
     STATEMENT_EXISTS,
     STATEMENT_NEXT,
-    STATEMENT_PREV
+    STATEMENT_PREV,
+    STATEMENT_RANK
 } StatementType;
 
 typedef struct {
