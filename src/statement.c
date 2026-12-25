@@ -115,6 +115,17 @@ static PrepareResult prepare_rank(InputBuffer *input, Statement *statement) {
     return parse_id(id_string, &statement->select_id);
 }
 
+/* Parses "nth <n>": the n-th row (1-based) in key order, the inverse of rank. */
+static PrepareResult prepare_nth(InputBuffer *input, Statement *statement) {
+    statement->type = STATEMENT_NTH;
+    strtok(input->buffer, " ");
+    char *n_string = strtok(NULL, " ");
+    if (n_string == NULL || strtok(NULL, " ") != NULL) {
+        return PREPARE_SYNTAX_ERROR;
+    }
+    return parse_id(n_string, &statement->head_limit);
+}
+
 /* Parses the optional "<low> <high>" range of count. */
 static PrepareResult prepare_count(InputBuffer *input, Statement *statement) {
     statement->type = STATEMENT_COUNT;
@@ -214,6 +225,10 @@ PrepareResult prepare_statement(InputBuffer *input, Statement *statement) {
     if (strncmp(input->buffer, "rank", 4) == 0 &&
         (input->buffer[4] == ' ' || input->buffer[4] == '\0')) {
         return prepare_rank(input, statement);
+    }
+    if (strncmp(input->buffer, "nth", 3) == 0 &&
+        (input->buffer[3] == ' ' || input->buffer[3] == '\0')) {
+        return prepare_nth(input, statement);
     }
     if (strncmp(input->buffer, "head", 4) == 0 &&
         (input->buffer[4] == ' ' || input->buffer[4] == '\0')) {

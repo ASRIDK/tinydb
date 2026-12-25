@@ -99,6 +99,7 @@ The table schema is fixed:
 | `next <id>`  | Prints the first row with an id strictly greater than `<id>`. |
 | `prev <id>`  | Prints the last row with an id strictly less than `<id>`. |
 | `rank <id>`  | Prints the number of rows with an id strictly less than `<id>` (its zero-based position in key order). |
+| `nth <n>`    | Prints the `n`-th row (1-based) in key order, the inverse of `rank`; prints nothing past the end. |
 | `min` / `max` | Prints the row with the lowest / highest id. |
 | `.btree`     | Prints the structure of the B+ tree.          |
 | `.constants` | Prints the binary layout constants.           |
