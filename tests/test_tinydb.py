@@ -619,6 +619,24 @@ class TestTinyDB(unittest.TestCase):
         self.assertEqual(output[3], "db > ID must be positive.")
         self.assertEqual(output[4], "db > Unrecognized keyword at start of 'prevx 1'.")
 
+    def test_nth_prints_row_at_position_in_key_order(self):
+        output = self.run_script(["nth 1", "insert 9 i i@x", "insert 2 b b@x", "insert 5 e e@x",
+                                  "nth 1", "nth 2", "nth 3", "nth 4", ".exit"])
+        rows = [line.removeprefix("db > ") for line in output if line.startswith("db > (") or line.startswith("(")]
+        self.assertEqual(rows, ["(2, b, b@x)", "(5, e, e@x)", "(9, i, i@x)"])
+
+    def test_nth_across_leaves_is_inverse_of_rank(self):
+        inserts = [f"insert {i * 2} u{i} u{i}@x" for i in range(1, 61)]
+        output = self.run_script(inserts + ["nth 1", "nth 30", "nth 60", "nth 61", "nth 0", ".exit"])
+        rows = [line.removeprefix("db > ") for line in output if "(" in line and "u" in line]
+        self.assertEqual(rows, ["(2, u1, u1@x)", "(60, u30, u30@x)", "(120, u60, u60@x)"])
+
+    def test_nth_rejects_bad_arguments(self):
+        output = self.run_script(["nth", "nth x", "nth 1 2", "nth -1", "nthx 1", ".exit"])
+        self.assertEqual(output[:3], ["db > Syntax error. Could not parse statement."] * 3)
+        self.assertEqual(output[3], "db > ID must be positive.")
+        self.assertEqual(output[4], "db > Unrecognized keyword at start of 'nthx 1'.")
+
     def test_rank_counts_rows_with_smaller_ids(self):
         output = self.run_script(["rank 5", "insert 2 b b@x", "insert 5 e e@x", "insert 9 i i@x",
                                   "rank 0", "rank 2", "rank 3", "rank 5", "rank 9", "rank 10",
@@ -647,10 +665,10 @@ class TestTinyDB(unittest.TestCase):
     def test_help_lists_commands_and_keeps_session_alive(self):
         output = self.run_script([".help", ".help now", "insert 1 a a@x", "count", ".exit"])
         self.assertEqual(output[0], "db > Commands:")
-        listing = "\n".join(output[1:19])
-        for command in ("insert", "select", "update", "count", "head", "tail", "exists", "next", "prev", "rank", "min | max", ".btree", ".constants", ".stats", ".schema", ".dump", ".help", ".exit"):
+        listing = "\n".join(output[1:20])
+        for command in ("insert", "select", "update", "count", "head", "tail", "exists", "next", "prev", "rank", "nth", "min | max", ".btree", ".constants", ".stats", ".schema", ".dump", ".help", ".exit"):
             self.assertIn(command, listing)
-        self.assertEqual(output[19], "db > Unrecognized command '.help now'.")
+        self.assertEqual(output[20], "db > Unrecognized command '.help now'.")
         self.assertIn("db > Count: 1", output)
 
     def test_dump_prints_inserts_in_key_order(self):

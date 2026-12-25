@@ -78,6 +78,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  next <id>                       Print the first row with an id greater than <id>\n");
         printf("  prev <id>                       Print the last row with an id smaller than <id>\n");
         printf("  rank <id>                       Print the number of rows with an id smaller than <id>\n");
+        printf("  nth <n>                         Print the n-th row (1-based) in key order\n");
         printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
@@ -304,6 +305,26 @@ static ExecuteResult execute_rank(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+/* Prints the n-th row (1-based) in key order; prints nothing for n = 0 or past the last row. */
+static ExecuteResult execute_nth(const Statement *statement, Table *table) {
+    if (statement->head_limit == 0) {
+        return EXECUTE_SUCCESS;
+    }
+    Cursor *cursor = table_start(table);
+    uint32_t position = 1;
+    while (!cursor->end_of_table && position < statement->head_limit) {
+        cursor_advance(cursor);
+        position++;
+    }
+    if (!cursor->end_of_table) {
+        Row row;
+        deserialize_row(cursor_value(cursor), &row);
+        print_row(&row);
+    }
+    free(cursor);
+    return EXECUTE_SUCCESS;
+}
+
 /* Prints the row with the lowest id; prints nothing for an empty table. */
 static ExecuteResult execute_min(Table *table) {
     Cursor *cursor = table_start(table);
@@ -360,6 +381,8 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
         return execute_prev(statement, table);
     case STATEMENT_RANK:
         return execute_rank(statement, table);
+    case STATEMENT_NTH:
+        return execute_nth(statement, table);
     }
     return EXECUTE_SUCCESS;
 }
