@@ -25,7 +25,8 @@ typedef enum {
     STATEMENT_NEXT,
     STATEMENT_PREV,
     STATEMENT_RANK,
-    STATEMENT_NTH
+    STATEMENT_NTH,
+    STATEMENT_MEDIAN
 } StatementType;
 
 typedef struct {

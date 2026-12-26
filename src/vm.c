@@ -79,6 +79,7 @@ MetaCommandResult do_meta_command(const InputBuffer *input, Table *table) {
         printf("  prev <id>                       Print the last row with an id smaller than <id>\n");
         printf("  rank <id>                       Print the number of rows with an id smaller than <id>\n");
         printf("  nth <n>                         Print the n-th row (1-based) in key order\n");
+        printf("  median                          Print the middle row in key order (the lower one if even)\n");
         printf("  min | max                       Print the row with the lowest or highest id\n");
         printf("  .btree                          Print the B+ tree structure\n");
         printf("  .constants                      Print the binary layout constants\n");
@@ -325,6 +326,31 @@ static ExecuteResult execute_nth(const Statement *statement, Table *table) {
     return EXECUTE_SUCCESS;
 }
 
+/* Prints the middle row in key order (the lower one when the row count is even); prints nothing
+ * for an empty table. */
+static ExecuteResult execute_median(Table *table) {
+    unsigned long total = 0;
+    Cursor *cursor = table_start(table);
+    while (!cursor->end_of_table) {
+        total++;
+        cursor_advance(cursor);
+    }
+    free(cursor);
+    if (total == 0) {
+        return EXECUTE_SUCCESS;
+    }
+    unsigned long target = (total - 1) / 2;
+    cursor = table_start(table);
+    for (unsigned long i = 0; i < target; i++) {
+        cursor_advance(cursor);
+    }
+    Row row;
+    deserialize_row(cursor_value(cursor), &row);
+    print_row(&row);
+    free(cursor);
+    return EXECUTE_SUCCESS;
+}
+
 /* Prints the row with the lowest id; prints nothing for an empty table. */
 static ExecuteResult execute_min(Table *table) {
     Cursor *cursor = table_start(table);
@@ -365,6 +391,8 @@ ExecuteResult execute_statement(const Statement *statement, Table *table) {
         return execute_update(statement, table);
     case STATEMENT_COUNT:
         return execute_count(statement, table);
+    case STATEMENT_MEDIAN:
+        return execute_median(table);
     case STATEMENT_MIN:
         return execute_min(table);
     case STATEMENT_MAX:

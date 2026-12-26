@@ -250,5 +250,11 @@ PrepareResult prepare_statement(InputBuffer *input, Statement *statement) {
         strtok(input->buffer, " ");
         return strtok(NULL, " ") == NULL ? PREPARE_SUCCESS : PREPARE_SYNTAX_ERROR;
     }
+    if (strncmp(input->buffer, "median", 6) == 0 &&
+        (input->buffer[6] == ' ' || input->buffer[6] == '\0')) {
+        statement->type = STATEMENT_MEDIAN;
+        strtok(input->buffer, " ");
+        return strtok(NULL, " ") == NULL ? PREPARE_SUCCESS : PREPARE_SYNTAX_ERROR;
+    }
     return PREPARE_UNRECOGNIZED_STATEMENT;
 }
